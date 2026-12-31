@@ -1,0 +1,111 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* mock sample for the 'abs' data set described in the header below: 100 rows, 25 subjects x 4 autoantibodies */
+5          data abs;
+6            length ab $4;
+7            input id ab $ age1 age2 response genotype sex munic;
+8            datalines;
+109          ;
+110        run;
+
+NOTE: The data set WORK.ABS has 100 observations and 8 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+111
+112
+113        /*************************************************************************
+114
+115        Reference:
+116        Nevalainen et al. (2020)
+117        Frailty modelling under a selective sampling protocol: an application to
+118        type 1 diabetes related autoantibodies
+119        Submitted
+120
+121        The data is assumed to contain the following variables:
+122
+123        ID 		An identification variable for identifying subjects
+124        AB 		A variable that identifies the autoantibodies (four levels)
+125        AGE1	Lower limit of the interval-censored time to event
+126        AGE2	Upper limit of the interval-censored time to event
+127        RESPONSE indicates whether the autoantibody was negative or positive
+128        GENOTYPE, SEX and MUNIC are binary (0/1) explanatory variables
+129
+130        The data set can contain several rows per individual per autoantibody
+131        corresponding to the times of measurement
+132
+133        *************************************************************************/
+134
+135        * An example frailty model code with three explanatory variables and a piecewise linear log hazard *;
+136
+137        proc nlmixed data = abs (where=(age2>0 and munic ne .));
+138          parms a1 = -7.4  b11 = 0.29  b21 = 0.069 b31 = 0.0042
+139                a2 = -8.0  b12 = 0.19  b22 = 0.055 b32 = 0.0052
+140                a3 = -9.01 b13 = 0.09  b23 = 0.098 b33 = 0.0052
+141                a4 = -7.6  b14 = 0.04  b24 = 0.075 b34 = 0.0029
+142        		_grisk1 = 0.614 _grisk2 = 0.416 _grisk3 = 0.91  _grisk4 = 0.59
+143                _sex1   = -0.1  _sex2   = -0.31 _sex3   = -0.21 _sex4 = -0.51
+144                _munic1 = 0.4  _munic2 = 0.12  _munic3 = 0.12  _munic4 = 0.19;
+145
+146          *** Linear predictors ***;
+147          eta1 = _grisk1*genotype + _sex1*sex + _munic1*munic;
+148          eta2 = _grisk2*genotype + _sex2*sex + _munic2*munic;
+149          eta3 = _grisk3*genotype + _sex3*sex + _munic3*munic;
+150          eta4 = _grisk4*genotype + _sex4*sex + _munic4*munic;
+151          *** The part of the integral which lies in the interval (0,2) ***;
+152          lim1l = min(age1,2);
+153          lim1u = min(age2,2);
+154          if ab = "ICA"  then int1 = exp(a1+b11*lim1u)/b11 - exp(a1+b11*lim1l)/b11;
+155          if ab = "IAA"  then int1 = exp(a2+b12*lim1u)/b12 - exp(a2+b12*lim1l)/b12;
+156          if ab = "IA2A" then int1 = exp(a3+b13*lim1u)/b13 - exp(a3+b13*lim1l)/b13;
+157          if ab = "GADA" then int1 = exp(a4+b14*lim1u)/b14 - exp(a4+b14*lim1l)/b14;
+158          *** The part of the integral which lies in the interval (2,4) ***;
+159          lim2l = max(2,min(age1,4));
+160          lim2u = max(2,min(age2,4));
+161          if ab = "ICA"  then int2 = exp(a1+b11*lim2u+b21*(lim2u-2))/(b11+b21) - exp(a1+b11*lim2l+b21*(lim2l-2))/(b11+b21);
+162          if ab = "IAA"  then int2 = exp(a2+b12*lim2u+b22*(lim2u-2))/(b12+b22) - exp(a2+b12*lim2l+b22*(lim2l-2))/(b12+b22);
+163          if ab = "IA2A" then int2 = exp(a3+b13*lim2u+b23*(lim2u-2))/(b13+b23) - exp(a3+b13*lim2l+b23*(lim2l-2))/(b13+b23);
+164          if ab = "GADA" then int2 = exp(a4+b14*lim2u+b24*(lim2u-2))/(b14+b24) - exp(a4+b14*lim2l+b24*(lim2l-2))/(b14+b24);
+165          *** Remaining part of the integral ***;
+166          lim3l = max(4,age1);
+167          lim3u = max(4,age2);
+168          if ab = "ICA" then int3 = exp(a1+b11*lim3u+b21*(lim3u-2)+b31*(lim3u-4))/(b11+b21+b31)
+169                                  - exp(a1+b11*lim3l+b21*(lim3l-2)+b31*(lim3l-4))/(b11+b21+b31);
+170          if ab = "IAA" then int3 = exp(a2+b12*lim3u+b22*(lim3u-2)+b32*(lim3u-4))/(b12+b22+b32)
+171                                  - exp(a2+b12*lim3l+b22*(lim3l-2)+b32*(lim3l-4))/(b12+b22+b32);
+172          if ab = "IA2A" then int3= exp(a3+b13*lim3u+b23*(lim3u-2)+b33*(lim3u-4))/(b13+b23+b33)
+173                                  - exp(a3+b13*lim3l+b23*(lim3l-2)+b33*(lim3l-4))/(b13+b23+b33);
+174          if ab = "GADA" then int3= exp(a4+b14*lim3u+b24*(lim3u-2)+b34*(lim3u-4))/(b14+b24+b34)
+175                                  - exp(a4+b14*lim3l+b24*(lim3l-2)+b34*(lim3l-4))/(b14+b24+b34);
+176
+177          if ab = "ICA"  then pi = exp(-(int1+int2+int3)*exp(eta1+u1));
+178          if ab = "IAA"  then pi = exp(-(int1+int2+int3)*exp(eta2+(3-g2-g3)*u1)); * have checked that they are all positive *;
+179          if ab = "IA2A" then pi = exp(-(int1+int2+int3)*exp(eta3+g2*u1));
+180          if ab = "GADA" then pi = exp(-(int1+int2+int3)*exp(eta4+g3*u1));
+181
+182          ll = response*log(1-pi)+(1-response)*log(pi);
+183
+184          random u1 ~ normal(0,exp(var)) subject = id;
+185          model response ~ general(ll);
+186
+187          * Tests for differential associations *;
+188          contrast "sex heterogeneity" _sex2-_sex1, _sex3-_sex1, _sex4-_sex1;
+189          contrast "grisk heterogeneity" _grisk2-_grisk1, _grisk3-_grisk1, _grisk4-_grisk1;
+190          contrast "munic heterogeneity" _munic2-_munic1, _munic3-_munic1, _munic4-_munic1;
+191        run;
+NOTE: PROC NLMIXED: 3 symbol(s) of the model program are not PARMS parameters, data set variables or assigned values, so they are estimated as parameters starting at 1: g2 g3 var.
+NOTE: Convergence criterion (GCONV=1E-8) satisfied.
+NOTE: At least one element of the gradient is greater than 1e-3.
+NOTE: PROC NLMIXED took the second derivatives for the standard errors from FDHESSIAN=EXACT and took Newton steps on to
+      the maximum after the default convergence criteria were met. SAS 9.4 differences the gradient or the objective for
+      them by default and stops where they are first met. Results can differ from SAS 9.4 in the trailing digits.
+      Specify JNUMERIC=SAS94 to reproduce SAS 9.4 results.
+NOTE: PROCEDURE NLMIXED used (Total process time):
+      real time           1.92 seconds
+      cpu time            3.71 seconds
+      
+

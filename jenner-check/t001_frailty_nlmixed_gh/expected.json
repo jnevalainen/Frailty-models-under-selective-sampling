@@ -1,0 +1,18 @@
+{
+  "_captured_at": "2026-12-31T09:53:04.603372Z",
+  "_captured_run_id": "r_691883c5f955485ba9b3921948fac7ea",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.ABS has 100 observations and 8 variables.",
+    "NOTE: Convergence criterion (GCONV=1E-8) satisfied."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}
