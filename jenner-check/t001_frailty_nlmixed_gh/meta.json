@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_frailty_nlmixed_gh",
+  "source_file": "frailty-model-code-GH.sas",
+  "source_blob_sha": "0adb5bc705c368907fca96955f5d0ef7204be308",
+  "source_commit": "2611e375a96f77008ed0ec5a3e02f04b176f85c0",
+  "notes": "Four-antibody frailty model (PROC NLMIXED) run unmodified; the only addition is a 100-row simulated 'abs' data set with the variable names from the file header."
+}
